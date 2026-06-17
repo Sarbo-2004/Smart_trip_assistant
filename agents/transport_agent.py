@@ -1,19 +1,16 @@
-from tools.distance_tool import DistanceTool
-from graph.state import TripState
+from tools.distance_tool import build_transport_plan
 
-class TransportAgent:
-    def __init__(self):
-        self.distance_tool = DistanceTool()
+def transport_agent_node(state):
+    result = build_transport_plan(
+        destination=state.get("destination"),
+        duration=state.get("duration"),
+        activities=state.get("activity_options", []),
+        travel_style=state.get("travel_style") or "",
+        weather_risks=state.get("weather_risks", []),
+        budget_allocation=state.get("budget_allocation")
+    )
 
-    def optimize_transport(self, state: TripState) -> dict:
-        if not state['activities']:
-            return {}
+    state["transport_plan"] = result.get("transport_plan", [])
+    state["transport_warnings"] = result.get("transport_warnings", [])
 
-        # Cluster activities by proximity
-        optimized_route = self.distance_tool.optimize_route(state['activities'])
-
-        return {
-            'transport_plan': optimized_route,
-            'recommended_transport': 'Private taxi for group',
-            'estimated_cost': 1500  # Mock estimate
-        }
+    return state

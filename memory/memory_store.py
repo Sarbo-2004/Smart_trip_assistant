@@ -1,24 +1,53 @@
-import json
-import os
-from datetime import datetime
-from shared_state import TripState
+﻿def get_initial_state():
+    return {
+        "_fields": [],        "chat_history": [],
+        "missing_fields": [],
+        "needs_replanning": False,
+        "route_decision": "",
+        "replan_route": "",
+        "affected_agents": [],
 
-MEMORY_FILE = 'trip_state.json'
+        "destination": None,
+        "dates": None,
+        "month": None,
+        "duration": None,
+        "budget": None,
+        "budget_type": None,
+        "per_head_budget": None,
+        "travelers": None,
+        "travel_style": None,
 
-def save_trip_state(state: TripState):
-    """Save trip state to JSON file."""
-    with open(MEMORY_FILE, 'w') as f:
-        json.dump(state, f, indent=2, default=str)
+        "suggested_regions": [],
+        "activity_options": [],
+        "unsuitable_activities": [],
 
-def load_trip_state() -> TripState:
-    """Load trip state from JSON file."""
-    if not os.path.exists(MEMORY_FILE):
-        return {}  # Return empty state if no file exists
+        "transport_plan": [],
+        "transport_warnings": [],
 
-    with open(MEMORY_FILE, 'r') as f:
-        try:
-            state = json.load(f)
-            # Convert string dates back to proper format if needed
-            return state
-        except json.JSONDecodeError:
-            return {}
+        "weather_info": {},
+        "daily_weather": [],
+        "weather_risks": [],
+        "weather_alert": False,
+        "weather_alerts": [],
+
+        "budget_allocation": {},
+        "budget_status": "",
+        "budget_explanation": "",
+        "tradeoffs": [],
+        "budget_feasible": False,
+        "budget_issues": [],
+
+        "validation_status": "",
+        "validation_issues": [],
+
+        "final_itinerary": "",
+        "final_response": "",
+        "clarification_question": ""
+    }
+
+
+def append_message(state, role, content):
+    history = state.get("chat_history", [])
+    history.append({"role": role, "content": content})
+    state["chat_history"] = history
+    return state

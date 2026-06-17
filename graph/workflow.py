@@ -1,79 +1,70 @@
-from typing import Literal
-from langgraph.graph import StateGraph, START, END
+from langgraph.graph import StateGraph, END
 from graph.state import TripState
-from agents.planner import PlannerAgent
-from agents.weather_agent import WeatherAgent
-from agents.destination_agent import DestinationAgent
-from agents.transport_agent import TransportAgent
-from agents.budget_agent import BudgetAgent
-from agents.itinerary_agent import ItineraryAgent
-from nodes.budget_check import budget_feasibility_check
-from nodes.replanner import replanning_node
 
-def create_trip_planner_workflow():
-    """Create the LangGraph workflow for trip planning."""
+from nodes.input_processor import input_processor_node
+from nodes.clarification import clarification_node
+from nodes.replanner import replanner_node, replan_route
+from nodes.validator import validator_node
 
-    # Initialize agents
-    planner = PlannerAgent()
-    weather_agent = WeatherAgent()
-    destination_agent = DestinationAgent()
-    transport_agent = TransportAgent()
-    budget_agent = BudgetAgent()
-    itinerary_agent = ItineraryAgent()
+from agents.planner import planner_node, planner_route
+from agents.destination_agent import destination_agent_node
+from agents.transport_agent import transport_agent_node
+from agents.weather_agent import weather_agent_node
+from agents.budget_agent import budget_agent_node
+from agents.itinerary_agent import itinerary_agent_node
 
-    # Create workflow
-    workflow = StateGraph(TripState)
 
-    # Add nodes
-    workflow.add_node("planner", lambda state: planner.extract_intent(state))
-    workflow.add_node("weather_agent", lambda state: weather_agent.process_weather(state))
-    workflow.add_node("destination_agent", lambda state: destination_agent.get_recommendations(state))
-    workflow.add_node("transport_agent", lambda state: transport_agent.optimize_transport(state))
-    workflow.add_node("budget_agent", lambda state: budget_agent.estimate_budget(state))
-    workflow.add_node("itinerary_agent", lambda state: itinerary_agent.structure_itinerary(state))
-    workflow.add_node("budget_check", budget_feasibility_check)
-    workflow.add_node("replanner", replanning_node)
+def build_workflow():
+    graph = StateGraph(TripState)
 
-    # Define edges
-    workflow.add_edge(START, "planner")
-    workflow.add_edge("planner", "weather_agent")
-    workflow.add_edge("weather_agent", "destination_agent")
-    workflow.add_edge("destination_agent", "transport_agent")
-    workflow.add_edge("transport_agent", "budget_agent")
-    workflow.add_edge("budget_agent", "budget_check")
+    graph.add_node("input_processor", input_processor_node)
+    graph.add_node("planner", planner_node)
+    graph.add_node("clarification", clarification_node)
+    graph.add_node("replanner", replanner_node)
 
-    # Conditional edges from budget_check
-    workflow.add_conditional_edges(
-        "budget_check",
-        budget_feasibility_check,
+    graph.add_node("destination", destination_agent_node)
+    graph.add_node("transport", transport_agent_node)
+    graph.add_node("weather", weather_agent_node)
+    graph.add_node("budget", budget_agent_node)
+    graph.add_node("validator", validator_node)
+    graph.add_node("itinerary", itinerary_agent_node)
+
+    graph.set_entry_point("input_processor")
+
+    graph.add_edge("input_processor", "planner")
+
+    graph.add_conditional_edges(
+        "planner",
+        planner_route,
         {
-            "FEASIBLE": "itinerary_agent",
-            "NOT_FEASIBLE": "replanner"
+            "clarify": "clarification",
+            "replan": "replanner",
+            "plan": "destination"
         }
     )
 
-    # From replanner, go back to affected agents
-    workflow.add_conditional_edges(
+    graph.add_edge("clarification", END)
+
+    graph.add_conditional_edges(
         "replanner",
-        lambda state: state.get('agents_to_rerun', []),
+        replan_route,
         {
-            "destination_agent": "destination_agent",
-            "transport_agent": "transport_agent",
-            "budget_agent": "budget_agent",
-            "weather_agent": "weather_agent",
-            "itinerary_agent": "itinerary_agent"
+            "destination": "destination",
+            "transport": "transport",
+            "weather": "weather",
+            "budget": "budget",
+            "itinerary": "itinerary"
         }
     )
 
-    # Add edges from agents back to budget_check for reruns
-    workflow.add_edge("destination_agent", "transport_agent")
-    workflow.add_edge("transport_agent", "budget_agent")
-    workflow.add_edge("budget_agent", "budget_check")
+    graph.add_edge("destination", "transport")
+    graph.add_edge("transport", "weather")
+    graph.add_edge("weather", "budget")
+    graph.add_edge("budget", "validator")
+    graph.add_edge("validator", "itinerary")
+    graph.add_edge("itinerary", END)
 
-    # Final edge to END
-    workflow.add_edge("itinerary_agent", END)
+    return graph.compile()
 
-    return workflow.compile()
 
-# Create the workflow instance
-app = create_trip_planner_workflow()
+TRIP_WORKFLOW = build_workflow()

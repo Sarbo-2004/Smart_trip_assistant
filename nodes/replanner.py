@@ -1,37 +1,50 @@
-from shared_state import TripState
-import json
+def replanner_node(state):
+    updated = set(state.get("updated_fields", []))
 
-def replanning_node(state: TripState) -> dict:
-    """
-    Handle replanning when constraints change.
-    Detects which agents need to be rerun based on changed constraints.
-    """
-    changed_constraints = state.get('changed_constraints', [])
+    if "destination" in updated or "preferences" in updated or "travel_style" in updated:
+        state["affected_agents"] = [
+            "destination",
+            "transport",
+            "weather",
+            "budget",
+            "validator",
+            "itinerary"
+        ]
+        state["replan_route"] = "destination"
 
-    # Determine which agents to rerun based on changed constraints
-    agents_to_rerun = set()
+    elif "duration" in updated or "travelers" in updated:
+        state["affected_agents"] = [
+            "transport",
+            "weather",
+            "budget",
+            "validator",
+            "itinerary"
+        ]
+        state["replan_route"] = "transport"
 
-    if 'budget' in changed_constraints or 'duration_days' in changed_constraints:
-        agents_to_rerun.add('budget_agent')
-        # If budget changes, might need to rerun destination and transport too
-        if 'budget' in changed_constraints:
-            agents_to_rerun.add('destination_agent')
-            agents_to_rerun.add('transport_agent')
+    elif "month" in updated or "dates" in updated:
+        state["affected_agents"] = [
+            "weather",
+            "budget",
+            "validator",
+            "itinerary"
+        ]
+        state["replan_route"] = "weather"
 
-    if 'destination' in changed_constraints:
-        agents_to_rerun.update(['destination_agent', 'transport_agent', 'budget_agent'])
+    elif "budget" in updated or "per_head_budget" in updated or "budget_type" in updated:
+        state["affected_agents"] = [
+            "budget",
+            "validator",
+            "itinerary"
+        ]
+        state["replan_route"] = "budget"
 
-    if 'duration_days' in changed_constraints:
-        agents_to_rerun.update(['budget_agent'])
+    else:
+        state["affected_agents"] = ["itinerary"]
+        state["replan_route"] = "itinerary"
 
-    if 'travel_style' in changed_constraints:
-        agents_to_rerun.update(['destination_agent', 'budget_agent'])
+    return state
 
-    # If no specific constraints but replanning is triggered, rerun all except planner
-    if not changed_constraints and state.get('replanning_required'):
-        agents_to_rerun.update(['destination_agent', 'transport_agent', 'budget_agent'])
 
-    return {
-        'agents_to_rerun': list(agents_to_rerun),
-        'replanning_required': True
-    }
+def replan_route(state):
+    return state.get("replan_route", "itinerary")

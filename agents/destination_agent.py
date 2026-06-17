@@ -1,24 +1,21 @@
-from tools.tourism_tool import TourismTool
-from graph.state import TripState
+﻿from tools.tourism_tool import get_attractions
 
-class DestinationAgent:
-    def __init__(self):
-        self.tourism_tool = TourismTool()
 
-    def get_recommendations(self, state: TripState) -> dict:
-        if not state['destination']:
-            return {}
+def destination_agent_node(state):
+    destination = state.get("destination")
+    travel_style = state.get("travel_style") or "balanced"
+    preferences = state.get("preferences", [])
+    weather_risks = state.get("weather_risks", [])
 
-        recommendations = self.tourism_tool.get_recommendations(
-            state['destination'],
-            state.get('travel_dates', '').lower(),
-            state.get('travel_style', 'budget')
-        )
+    result = get_attractions(
+        destination=destination,
+        travel_style=travel_style,
+        preferences=preferences,
+        weather_risks=weather_risks
+    )
 
-        # Add seasonal filtering
-        if 'june' in state.get('travel_dates', '').lower():
-            # Merge seasonal recommendations with any existing recommendations
-            recommendations['recommendations'] = recommendations.get('recommendations', []) + \
-                state.get('destination_recommendations', [])
+    state["suggested_regions"] = result.get("suggested_regions", [])
+    state["activity_options"] = result.get("activity_options", [])
+    state["unsuitable_activities"] = result.get("unsuitable_activities", [])
 
-        return recommendations
+    return state
