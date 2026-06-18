@@ -17,7 +17,12 @@
 
     if state.get("budget_status") == "not_feasible":
         issues.append(
-            "Budget feasibility check failed. Trip should be replanned with cheaper stay, fewer paid activities, or reduced movement."
+            "Budget feasibility check failed. Full itinerary should not be generated until the user changes budget, duration, or trip scope."
+        )
+
+    if state.get("budget_action") == "stop_and_ask_user":
+        issues.append(
+            "Budget Agent decided to stop planning and ask the user for a revised constraint."
         )
 
     budget_issues = state.get("budget_issues", [])

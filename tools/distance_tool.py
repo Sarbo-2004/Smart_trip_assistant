@@ -31,7 +31,9 @@ def build_transport_plan(
     activities: list,
     travel_style: str,
     weather_risks: list,
-    budget_allocation: dict = None
+    budget_allocation: dict = None,
+    budget_status: str = "",
+    weather_alert: bool = False
 ) -> dict:
     grouped = defaultdict(list)
 
@@ -52,12 +54,26 @@ def build_transport_plan(
 
     if weather_risks:
         warnings.append(
-            "Weather risks detected, so long travel-heavy days should be avoided."
+            "Weather risks detected, so outdoor-heavy and travel-heavy days should be reduced."
+        )
+
+    if weather_alert:
+        warnings.append(
+            "Weather alert is active, so the plan should keep movement lighter and flexible."
+        )
+
+    if budget_status in ["not_feasible", "feasible_with_constraints", "estimated_minimum"]:
+        warnings.append(
+            "Budget constraints detected, so the itinerary should avoid unnecessary long-distance movement."
         )
 
     style = (travel_style or "").lower()
 
     if "relaxed" in style or "couple" in style:
+        max_places_per_day = 3
+    elif budget_status in ["feasible_with_constraints", "estimated_minimum"]:
+        max_places_per_day = 3
+    elif weather_alert:
         max_places_per_day = 3
     else:
         max_places_per_day = 4
